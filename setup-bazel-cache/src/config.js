@@ -23,7 +23,7 @@ const BAZELRC_MARKER_START = '# setup-bazel-cache: begin managed import';
 const BAZELRC_MARKER_END = '# setup-bazel-cache: end managed import';
 
 /** Reject malformed key components before cache APIs can fail late in the job. */
-function validateDiskCacheKey(value) {
+function validateDiskCacheKey(value, inputName = 'disk-cache-key') {
   if (
     typeof value !== 'string' ||
     !value ||
@@ -32,10 +32,10 @@ function validateDiskCacheKey(value) {
     value.includes(',')
   ) {
     throw new Error(
-      'disk-cache-key must contain 1 to 400 printable characters without commas.',
+      `${inputName} must contain 1 to 400 printable characters without commas.`,
     );
   }
-  return formatCacheComponent(value, 'disk-cache-key');
+  return formatCacheComponent(value, inputName);
 }
 
 function hasControlCharacter(value) {
@@ -121,10 +121,15 @@ function createConfiguration(
     reportCacheHits = true,
     reportTestCacheHits = true,
     externalCacheEnabled = false,
+    externalIdentityHash = null,
     outputBase = null,
+    repositoryCacheKey = '',
   } = {},
 ) {
   const normalizedDiskCacheKey = validateDiskCacheKey(diskCacheKey);
+  const repositoryKeyComponents = repositoryCacheKey
+    ? [`key-${validateDiskCacheKey(repositoryCacheKey, 'repository-cache-key')}`]
+    : [];
   const resolvedBazeliskVersion = bazeliskVersion === undefined
     ? readBazeliskVersion(workspace)
     : validateBazeliskVersion(bazeliskVersion);
@@ -178,6 +183,9 @@ function createConfiguration(
         path: path.join(cacheRoot, 'bazel-disk'),
       },
       repository: {
+        // A keyed family must not sit under the shared family's broad fallback prefix.
+        family: repositoryKeyComponents.length > 0 ? 'repository-keyed' : undefined,
+        keyComponents: repositoryKeyComponents,
         name: 'repository',
         generational: true,
         files: [],
@@ -188,6 +196,7 @@ function createConfiguration(
     external: externalCacheEnabled
       ? {
         identityFiles: externalIdentityFiles(workspace),
+        identityHash: externalIdentityHash,
         manifest: {
           files: [],
           generational: true,
