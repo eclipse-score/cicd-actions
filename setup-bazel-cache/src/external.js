@@ -73,6 +73,7 @@ function externalRepositoryCache(configuration, name) {
   const repositoryPath = path.join(root, name);
   const markerPath = path.join(root, `@${name}.marker`);
   return {
+    contentHash: configuration.external.identityHash,
     files: configuration.external.identityFiles,
     generational: false,
     keyComponents: [formatCacheComponent(name, 'external repository name')],

@@ -34,6 +34,15 @@ inputs:
       (1-400 printable characters, no commas).
     required: true
 
+  repository-cache-key:
+    description: >
+      Optional name of a separate downloaded-repository cache family
+      (1-400 printable characters, no commas). Jobs that need only a subset of
+      the dependencies use it to avoid restoring the full shared cache.
+      Empty uses the shared repository cache.
+    required: false
+    default: ""
+
   cache-save-branch-patterns:
     description: |
       Newline-separated branch glob patterns allowed to save caches.
