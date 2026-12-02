@@ -127172,7 +127172,8 @@ function createConfiguration(workspace, diskCacheKey, {
   reportCacheHits = true,
   reportTestCacheHits = true,
   externalCacheEnabled = false,
-  outputBase = null
+  outputBase = null,
+  cargoCacheEnabled = false
 } = {}) {
   const normalizedDiskCacheKey = validateDiskCacheKey(diskCacheKey);
   const resolvedBazeliskVersion = bazeliskVersion === void 0 ? readBazeliskVersion(workspace) : validateBazeliskVersion(bazeliskVersion);
@@ -127187,10 +127188,19 @@ function createConfiguration(workspace, diskCacheKey, {
     reportCacheHits,
     reportTestCacheHits
   } : null;
+  const cargoHome = import_node_path3.default.join(cacheRoot, "cargo-home");
   const bazelrcLines = [
     `build --disk_cache=${import_node_path3.default.join(cacheRoot, "bazel-disk")}`,
     `common --repository_cache=${import_node_path3.default.join(cacheRoot, "bazel-repo")}`
   ];
+  if (cargoCacheEnabled) {
+    bazelrcLines.push(
+      `common --repo_env=CARGO_HOME=${cargoHome}`,
+      "common --repo_env=CARGO_BAZEL_ISOLATED=false",
+      `test --test_env=CARGO_HOME=${cargoHome}`,
+      "test --test_env=CARGO_BAZEL_ISOLATED=false"
+    );
+  }
   return {
     additiveCacheSaveEnvironment: "SETUP_BAZEL_CACHE_ADDITIVE_SAVE",
     bazelrc: import_node_path3.default.join(runnerTemp, "setup-bazel-cache.bazelrc"),
@@ -127203,6 +127213,7 @@ function createConfiguration(workspace, diskCacheKey, {
     bazelrcContents: `${bazelrcLines.join("\n")}
 `,
     cacheSaveState: "setup-bazel-cache-configuration",
+    cargoHome,
     userBazelrc: import_node_path3.default.join(home, ".bazelrc"),
     caches: {
       bazelisk: {
@@ -127210,6 +127221,15 @@ function createConfiguration(workspace, diskCacheKey, {
         files: [],
         keySuffix: resolvedBazeliskVersion,
         path: import_node_path3.default.join(cacheRoot, "bazelisk")
+      },
+      ...cargoCacheEnabled && {
+        cargo: {
+          name: "cargo",
+          generational: true,
+          files: [],
+          keyComponents: [],
+          path: cargoHome
+        }
       },
       disk: {
         keyComponents: [`key-${normalizedDiskCacheKey}`],
@@ -127879,7 +127899,8 @@ function cacheRestoreSummaryRows(state3 = {}) {
   const caches = [
     ["bazelisk", "Bazelisk cache"],
     ["repository", "Repository cache"],
-    ["external", "External cache"]
+    ["external", "External cache"],
+    ["cargo", "Cargo cache"]
   ];
   return caches.flatMap(([name, label], index) => {
     const result = String(restoreResults[name] || "").toLowerCase();
@@ -128340,6 +128361,7 @@ async function run() {
       bazeliskVersion,
       restoreResults,
       repositoryCacheStartSize = null,
+      cargoCacheEnabled = false,
       externalCacheEnabled = false,
       externalManifestRestoreResult = "skipped",
       externalRepositoryRestoreResults = {},
@@ -128352,6 +128374,7 @@ async function run() {
     const configuration = createConfiguration(workspace, diskCacheKey, {
       workspaceDirectory,
       bazeliskVersion,
+      cargoCacheEnabled,
       externalCacheEnabled,
       outputBase
     });
@@ -128412,6 +128435,22 @@ async function run() {
     } else {
       info("Repository cache saving is disabled for this job");
       results.push(skippedSaveSummary(configuration, configuration.caches.repository, "disabled"));
+    }
+    if (configuration.caches.cargo) {
+      if (saves.cargo) {
+        const cargoResult = await save(
+          configuration,
+          configuration.caches.cargo,
+          restoreResults?.cargo
+        );
+        results.push(cargoResult);
+        if (cargoResult.uploaded) {
+          await cleanupPreviousGeneration(configuration, configuration.caches.cargo);
+        }
+      } else {
+        info("Cargo cache saving is disabled for this job");
+        results.push(skippedSaveSummary(configuration, configuration.caches.cargo, "disabled"));
+      }
     }
     if (saves.external && configuration.external) {
       results.push(...await saveExternalCaches(

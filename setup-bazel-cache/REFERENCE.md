@@ -116,6 +116,17 @@ See [cache restore and save](./EXPLANATION.md#cache-restore-and-save).
 Both default to `true` and accept `true` or `false`. They independently control
 restoring and saving downloaded Bazel versions used by Bazelisk.
 
+#### `cargo-cache-restore` and `cargo-cache-save`
+
+Both default to `false` and accept `true` or `false`. They independently control
+restoring and saving the Cargo home used by crate_universe. If either is `true`,
+the action creates `~/.cache/cargo-home`, exports `CARGO_HOME` and
+`CARGO_BAZEL_ISOLATED=false`, and adds the same values to Bazel's `--repo_env`
+and `--test_env`. Without them, crate_universe uses a throwaway Cargo home for
+non-reproducible `crate.from_specs` and downloads every crate again. The cache
+is additive: each save is a new generation and replaces the one that was
+restored. Saves follow the branch policy.
+
 #### `external-cache-restore` and `external-cache-save`
 
 Both default to `true` and accept `true` or `false`. They independently
@@ -158,6 +169,7 @@ artifact when at least one measured invocation produces one.
 | `bazelisk-cache-restored` | `true`, `false` | Whether a Bazelisk cache was restored by exact key or restore prefix |
 | `disk-cache-restored` | `true`, `false` | Whether a disk cache was restored by exact key or restore prefix |
 | `repository-cache-restored` | `true`, `false` | Whether a downloaded repository cache was restored by exact key or restore prefix |
+| `cargo-cache-restored` | `true`, `false` | Whether a Cargo download cache was restored by exact key or restore prefix |
 | `external-cache-restored` | `true`, `false` | Whether the external-cache manifest and every repository it lists were restored |
 
 Restore outputs are `false` when restore is disabled or no matching cache is
