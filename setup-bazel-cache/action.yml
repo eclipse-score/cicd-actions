@@ -98,6 +98,23 @@ inputs:
     required: false
     default: "true"
 
+  cargo-cache-restore:
+    description: >
+      Restore the Cargo download cache and make Bazel's crate_universe use it
+      (sets CARGO_HOME and CARGO_BAZEL_ISOLATED=false).
+      Accepts true or false.
+    required: false
+    default: "false"
+
+  cargo-cache-save:
+    description: >
+      Save the Cargo download cache. Setting either cargo input to true
+      enables the shared CARGO_HOME.
+      Accepts true or false.
+      Note: even with true, saving is still limited to configured cache-saving branches (see cache-save-branch-patterns).
+    required: false
+    default: "false"
+
   repository-cache-restore:
     description: >
       Restore the shared repository cache.
@@ -164,6 +181,11 @@ outputs:
   bazelisk-cache-restored:
     description: >
       Whether the Bazelisk cache was restored.
+      Reports true or false.
+
+  cargo-cache-restored:
+    description: >
+      Whether the Cargo download cache was restored.
       Reports true or false.
 
   disk-cache-restored:

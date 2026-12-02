@@ -118,6 +118,22 @@ built in its own job, set it to that module's directory. See
 
   Set `false` to stop saving downloaded Bazel versions for later runs.
 
+#### Cargo downloads
+
+- **`cargo-cache-restore`**
+  - Options: `true`, `false` (default).
+
+  Restores the crates that `rules_rust` crate_universe downloads.
+
+- **`cargo-cache-save`**
+  - Options: `true`, `false` (default).
+
+  Saves them for later runs.
+
+Setting either input to `true` points `CARGO_HOME` at one shared directory and
+sets `CARGO_BAZEL_ISOLATED=false`, so every Bazel workspace in the job reuses
+the same downloads instead of fetching them again.
+
 #### Extracted external repositories
 
 - **`external-cache-restore`**
@@ -169,6 +185,7 @@ interactions.
 | `bazelisk-cache-restored` | `true` when a Bazelisk cache was restored, otherwise `false`. |
 | `disk-cache-restored` | `true` when a disk cache was restored, otherwise `false`. |
 | `repository-cache-restored` | `true` when a downloaded repository cache was restored, otherwise `false`. |
+| `cargo-cache-restored` | `true` when a Cargo download cache was restored, otherwise `false`. |
 | `external-cache-restored` | `true` when the manifest and every repository it lists were restored, otherwise `false`. |
 
 ## Choose a guide

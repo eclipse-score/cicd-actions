@@ -235,3 +235,18 @@ test('repository cache key isolates download families and leaves the shared fami
   assert.equal(sharedPlan.restoreKeys.some((prefix) => lintPlan.key.startsWith(prefix)), false);
   assert.equal(isOwnedGenerationKey(shared, shared.caches.repository, lintPlan.key), false);
 });
+
+test('cargo cache is one generational family shared by every workspace', async (context) => {
+  context.mock.method(Date, 'now', () => 1700000000000);
+  const plans = await Promise.all(['.', 'examples/nested'].map((directory) => {
+    const configuration = createConfiguration(`/checkout/${directory}`, 'build', {
+      workspaceDirectory: directory,
+      cargoCacheEnabled: true,
+    });
+    return keyPlan(configuration, configuration.caches.cargo);
+  }));
+  const prefix = `setup-bazel-cache/linux-${os.arch()}/cargo/`;
+  assert.deepEqual(plans[0], plans[1]);
+  assert.equal(plans[0].key, `${prefix}generation-1700000000000`);
+  assert.deepEqual(plans[0].restoreKeys, [`${prefix}generation-`, prefix]);
+});

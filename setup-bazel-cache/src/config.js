@@ -124,6 +124,7 @@ function createConfiguration(
     externalIdentityHash = null,
     outputBase = null,
     repositoryCacheKey = '',
+    cargoCacheEnabled = false,
   } = {},
 ) {
   const normalizedDiskCacheKey = validateDiskCacheKey(diskCacheKey);
@@ -150,10 +151,21 @@ function createConfiguration(
   // rc file. Invocation-scoped measurement destinations are deliberately not
   // put here: every Bazel process needs a fresh path, which the PATH launcher
   // allocates immediately before starting that process.
+  const cargoHome = path.join(cacheRoot, 'cargo-home');
   const bazelrcLines = [
     `build --disk_cache=${path.join(cacheRoot, 'bazel-disk')}`,
     `common --repository_cache=${path.join(cacheRoot, 'bazel-repo')}`,
   ];
+  if (cargoCacheEnabled) {
+    // Without these, crate_universe runs cargo with a throwaway CARGO_HOME and
+    // downloads every crate again. Tests get them for nested Bazel invocations.
+    bazelrcLines.push(
+      `common --repo_env=CARGO_HOME=${cargoHome}`,
+      'common --repo_env=CARGO_BAZEL_ISOLATED=false',
+      `test --test_env=CARGO_HOME=${cargoHome}`,
+      'test --test_env=CARGO_BAZEL_ISOLATED=false',
+    );
+  }
 
   return {
     additiveCacheSaveEnvironment:
@@ -167,6 +179,7 @@ function createConfiguration(
     ].join('\n'),
     bazelrcContents: `${bazelrcLines.join('\n')}\n`,
     cacheSaveState: 'setup-bazel-cache-configuration',
+    cargoHome,
     userBazelrc: path.join(home, '.bazelrc'),
     caches: {
       bazelisk: {
@@ -175,6 +188,15 @@ function createConfiguration(
         keySuffix: resolvedBazeliskVersion,
         path: path.join(cacheRoot, 'bazelisk'),
       },
+      ...(cargoCacheEnabled && {
+        cargo: {
+          name: 'cargo',
+          generational: true,
+          files: [],
+          keyComponents: [],
+          path: cargoHome,
+        },
+      }),
       disk: {
         keyComponents: [`key-${normalizedDiskCacheKey}`],
         name: 'disk',
