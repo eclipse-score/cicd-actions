@@ -35,9 +35,13 @@ To release an action, start the workflow manually and enter the action name in
 the `draft` field. The workflow then creates a GitHub release draft for `main`
 with the next version and the release notes, and links it in the job summary. If
 a draft already exists, it links that draft and leaves it unchanged. Review the
-draft in GitHub and publish it to create the tag. Locally,
-`monorepo-release draft <action-name>` does the same. See the tool's
-documentation for the version rules.
+draft in GitHub and publish it to create the tag. See the tool's documentation
+for the version rules. Locally, the same works with:
+
+```sh
+uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo_release' \
+  monorepo-release draft <action-name> --repo eclipse-score/cicd-actions [--dry-run]
+```
 
 Both the workflow and the command above use the tool's `main` branch.
 
