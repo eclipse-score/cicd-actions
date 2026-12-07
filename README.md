@@ -46,7 +46,10 @@ uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo
   monorepo-release draft <action-name> --repo eclipse-score/cicd-actions [--dry-run]
 ```
 
-Both the workflow and the command above use the tool's `main` branch.
+The local command also counts tags that exist only in your checkout or fork, so
+it can pick a different baseline. Prefer the workflow for real releases.
+
+The workflow and the commands above all use the tool's `main` branch.
 
 The action-name rules in [the labeler configuration](.github/labeler.yml) define
 the action directories for both the release overview and automatic PR labels. The
