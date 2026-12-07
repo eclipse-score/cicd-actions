@@ -34,4 +34,6 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Compare releases
         # The tool also appends the overview to GITHUB_STEP_SUMMARY.
-        run: uv run --locked monorepo-releases
+        run: >-
+          uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo_release'
+          monorepo-release status

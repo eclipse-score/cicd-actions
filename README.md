@@ -17,22 +17,29 @@ Most actions have a self-test workflow in the `.github/workflows` directory (`te
 
 ## Release overview
 
-Run `uv run --locked monorepo-releases` from this checkout to see which actions
-have changed since their latest `<action-name>/vMAJOR.MINOR.PATCH` tag. Refresh
-local tags first if needed. Actions without a component tag appear as unreleased;
-repository-wide tags such as `v0.0.2` are not component release baselines.
+Actions are released independently with `<action-name>/vMAJOR.MINOR.PATCH` tags.
+The [Monorepo Release](https://github.com/eclipse-score/tools/tree/main/monorepo_release)
+tool from `eclipse-score/tools` shows which actions have changed since their
+latest tag:
 
-The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs on
-pull requests against `main`, pushes to `main` and manual starts. Its job summary
-shows release status and relevant commits for each action. It does not create
-tags or releases. Maintenance commits (`chore`, `test` and `ci`, unless marked as
-breaking) do not require a release; add `--no-filter` to display them too.
+```sh
+uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo_release' \
+  monorepo-release status
+```
+
+`monorepo-release draft <action-name>` prepares a GitHub release draft. See the
+tool's documentation for options and the version rules.
+
+The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs
+`status` on pull requests against `main`, pushes to `main` and manual starts. Its
+job summary shows release status and relevant commits for each action. It does
+not create tags or releases. Both the workflow and the command above use the
+tool's `main` branch.
 
 The action-name rules in [the labeler configuration](.github/labeler.yml) define
 the action directories for both the release overview and automatic PR labels. The
 labeler reads configuration from the base branch, so new rules take effect after
-merging. The tool itself is pinned to a `cicd-workflows` release tag in `pyproject.toml`
-and resolved through `uv.lock`. Dependabot checks the uv dependencies daily.
+merging.
 
 ## Dependency updates
 
