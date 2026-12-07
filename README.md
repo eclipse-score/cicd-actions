@@ -27,14 +27,19 @@ uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo
   monorepo-release status
 ```
 
-`monorepo-release draft <action-name>` prepares a GitHub release draft. See the
-tool's documentation for options and the version rules.
-
 The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs
 `status` on pull requests against `main`, pushes to `main` and manual starts. Its
-job summary shows release status and relevant commits for each action. It does
-not create tags or releases. Both the workflow and the command above use the
-tool's `main` branch.
+job summary shows release status and relevant commits for each action.
+
+To release an action, start the workflow manually and enter the action name in
+the `draft` field. The workflow then creates a GitHub release draft for `main`
+with the next version and the release notes, and links it in the job summary. If
+a draft already exists, it links that draft and leaves it unchanged. Review the
+draft in GitHub and publish it to create the tag. Locally,
+`monorepo-release draft <action-name>` does the same. See the tool's
+documentation for the version rules.
+
+Both the workflow and the command above use the tool's `main` branch.
 
 The action-name rules in [the labeler configuration](.github/labeler.yml) define
 the action directories for both the release overview and automatic PR labels. The
