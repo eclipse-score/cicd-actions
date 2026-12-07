@@ -27,6 +27,9 @@ uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo
   monorepo-release status
 ```
 
+The command fetches tags from the remote of the current branch. Run it from a
+branch that tracks `eclipse-score/cicd-actions`, or fetch its tags first.
+
 The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs
 `status` on pull requests against `main`, pushes to `main` and manual starts. Its
 job summary shows release status and relevant commits for each action.
