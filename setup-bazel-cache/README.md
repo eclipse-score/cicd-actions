@@ -77,6 +77,12 @@ built in its own job, set it to that module's directory. See
 
 #### Downloaded repository cache
 
+- **`repository-cache-key`**
+  - Optional; default empty (shared cache).
+
+  Names a separate downloaded-repository cache family for jobs that need only a
+  subset of the dependencies. Restore, save and cleanup are isolated per key.
+
 - **`repository-cache-restore`**
   - Options: `auto` (default), `true`, `false`.
 

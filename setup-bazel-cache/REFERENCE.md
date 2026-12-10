@@ -86,6 +86,13 @@ Defaults to `true`; accepts `true` or `false`. `false` disables disk-cache
 uploads. Saving remains subject to the branch policy and the action's
 post-step conditions.
 
+#### `repository-cache-key`
+
+Optional; defaults to empty. A non-empty value (1–400 printable characters, no
+commas) selects a separate downloaded-repository cache family, so jobs that
+need only a subset of the dependencies avoid the full shared cache. Restore,
+save and previous-generation cleanup are isolated per key.
+
 #### `repository-cache-restore`
 
 Defaults to `auto`; accepts `auto`, `true`, or `false`. Controls restore of
