@@ -101,6 +101,8 @@ async function run() {
     const cacheModes = parseCacheConfiguration({
       bazeliskCacheRestore: core.getInput('bazelisk-cache-restore'),
       bazeliskCacheSave: core.getInput('bazelisk-cache-save'),
+      cargoCacheRestore: core.getInput('cargo-cache-restore'),
+      cargoCacheSave: core.getInput('cargo-cache-save'),
       diskCacheRestore: core.getInput('disk-cache-restore'),
       diskCacheSave: core.getInput('disk-cache-save'),
       externalCacheRestore: core.getInput('external-cache-restore'),
@@ -110,8 +112,11 @@ async function run() {
       repositoryCacheGrowthThreshold: core.getInput('repository-cache-growth-threshold'),
     });
 
+    const cargoCacheEnabled = cacheModes.restore.cargo === 'true' ||
+      cacheModes.save.cargo === 'true';
     const configuration = createConfiguration(workspace, diskCacheKey, {
       workspaceDirectory,
+      cargoCacheEnabled,
       enableProfiling,
       reportCacheHits,
       reportTestCacheHits,
@@ -186,6 +191,10 @@ async function run() {
     core.exportVariable('BAZELRC', bazelrcFiles.join(','));
     installManagedBazelrc(configuration);
     core.info(`Added Bazel 8 compatibility import to ${configuration.userBazelrc}`);
+    if (cargoCacheEnabled) {
+      core.exportVariable('CARGO_HOME', configuration.cargoHome);
+      core.exportVariable('CARGO_BAZEL_ISOLATED', 'false');
+    }
 
     if (configuration.external) {
       try {
@@ -216,7 +225,11 @@ async function run() {
       changed,
     });
 
-    for (const cache of [configuration.caches.disk, configuration.caches.repository]) {
+    for (const cache of [
+      configuration.caches.disk,
+      configuration.caches.repository,
+      configuration.caches.cargo,
+    ].filter(Boolean)) {
       fs.mkdirSync(cache.path, { recursive: true });
     }
 
@@ -234,6 +247,9 @@ async function run() {
         restores.repository,
         repositoryCacheReset,
       ),
+      ...(configuration.caches.cargo && {
+        cargo: await restoreCache(configuration, configuration.caches.cargo, restores.cargo),
+      }),
     };
     restoreDetails.external = restores.external && configuration.external
       ? await restoreExternalCaches(configuration)
@@ -249,6 +265,7 @@ async function run() {
       disk: restoreDetails.disk.result,
       repository: restoreDetails.repository.result,
       external: restoreDetails.external.result,
+      ...(restoreDetails.cargo && { cargo: restoreDetails.cargo.result }),
     };
     setRestoreOutputs(restoreResults);
     logRestoreSummary(configuration, restoreDetails);
@@ -300,6 +317,7 @@ async function run() {
         workspace,
         workspaceDirectory,
         bazeliskVersion: configuration.caches.bazelisk.keySuffix,
+        cargoCacheEnabled,
         externalCacheEnabled: Boolean(configuration.external),
         externalManifestRestoreResult: restoreDetails.external.manifest?.result || RESTORE_RESULT.SKIPPED,
         externalRepositoryRestoreResults: Object.fromEntries(
@@ -380,7 +398,8 @@ function logDecision({
     `Cache directories: bazelisk=${configuration.caches.bazelisk.path}, ` +
     `disk=${configuration.caches.disk.path}, ` +
     `repository=${configuration.caches.repository.path}` +
-    (configuration.external ? `, external=${configuration.external.root}` : ''),
+    (configuration.external ? `, external=${configuration.external.root}` : '') +
+    (configuration.caches.cargo ? `, cargo=${configuration.caches.cargo.path}` : ''),
   );
   core.endGroup();
 }
@@ -416,6 +435,7 @@ function logModeTable(cacheModes, restores, saves) {
     ['disk', cacheModes.restore.disk, restores.disk, cacheModes.save.disk, saves.disk],
     ['external', cacheModes.restore.external, restores.external, cacheModes.save.external, saves.external],
     ['repository', cacheModes.restore.repository, restores.repository, cacheModes.save.repository, saves.repository],
+    ['cargo', cacheModes.restore.cargo, restores.cargo, cacheModes.save.cargo, saves.cargo],
   ].map((row) => row.map((value) => value.toString()));
   printTable('Mode matrix:', headers, rows);
 }
@@ -429,11 +449,12 @@ function logRestoreSummary(configuration, restoreDetails) {
   );
 }
 
-function setRestoreOutputs({ bazelisk, disk, repository, external }) {
+function setRestoreOutputs({ bazelisk, disk, repository, external, cargo = RESTORE_RESULT.SKIPPED }) {
   core.setOutput('bazelisk-cache-restored', restoreOutput(bazelisk));
   core.setOutput('disk-cache-restored', restoreOutput(disk));
   core.setOutput('repository-cache-restored', restoreOutput(repository));
   core.setOutput('external-cache-restored', restoreOutput(external));
+  core.setOutput('cargo-cache-restored', restoreOutput(cargo));
 }
 
 run();
