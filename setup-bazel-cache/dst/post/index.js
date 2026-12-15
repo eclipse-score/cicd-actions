@@ -126754,7 +126754,7 @@ function formatCacheKeyPrefix(baseKey, platform2, family, components = []) {
 // src/cache-keys.js
 var CACHE_HASH_LENGTH = 16;
 function cachePrefix(configuration, cacheConfiguration) {
-  let family = cacheConfiguration.name;
+  let family = cacheConfiguration.family || cacheConfiguration.name;
   const directory = configuration.workspaceDirectory || ".";
   if (directory !== "." && family === "external-manifest") {
     const hash = (0, import_node_crypto4.createHash)("sha256").update(directory).digest("hex").slice(0, CACHE_HASH_LENGTH);
@@ -126773,18 +126773,23 @@ function cacheLabel(configuration, cacheConfiguration) {
 function generationSuffix() {
   return Date.now().toString();
 }
+async function hashIdentityFiles(configuration, files) {
+  const hash = await hashFiles2(
+    files.join("\n"),
+    configuration.workspace,
+    { followSymbolicLinks: false }
+  );
+  return hash.slice(0, CACHE_HASH_LENGTH);
+}
 async function keyPlan(configuration, cacheConfiguration) {
   const prefix3 = cachePrefix(configuration, cacheConfiguration);
   let contentPrefix = prefix3;
   if (cacheConfiguration.keySuffix !== void 0) {
     contentPrefix = `${prefix3}version-${encodeURIComponent(cacheConfiguration.keySuffix)}`;
+  } else if (cacheConfiguration.contentHash) {
+    contentPrefix = `${prefix3}content-${cacheConfiguration.contentHash}`;
   } else if (cacheConfiguration.files.length > 0) {
-    const hash = await hashFiles2(
-      cacheConfiguration.files.join("\n"),
-      configuration.workspace,
-      { followSymbolicLinks: false }
-    );
-    contentPrefix = `${prefix3}content-${hash.slice(0, CACHE_HASH_LENGTH)}`;
+    contentPrefix = `${prefix3}content-${await hashIdentityFiles(configuration, cacheConfiguration.files)}`;
   }
   if (!cacheConfiguration.generational) {
     return { key: contentPrefix, restoreKeys: [] };
@@ -127128,13 +127133,13 @@ var MAX_BAZELISK_VERSION_LENGTH = 400;
 var MAX_DISK_CACHE_KEY_LENGTH = 400;
 var BAZELRC_MARKER_START = "# setup-bazel-cache: begin managed import";
 var BAZELRC_MARKER_END = "# setup-bazel-cache: end managed import";
-function validateDiskCacheKey(value) {
+function validateDiskCacheKey(value, inputName = "disk-cache-key") {
   if (typeof value !== "string" || !value || value.length > MAX_DISK_CACHE_KEY_LENGTH || hasControlCharacter(value) || value.includes(",")) {
     throw new Error(
-      "disk-cache-key must contain 1 to 400 printable characters without commas."
+      `${inputName} must contain 1 to 400 printable characters without commas.`
     );
   }
-  return formatCacheComponent(value, "disk-cache-key");
+  return formatCacheComponent(value, inputName);
 }
 function hasControlCharacter(value) {
   return [...value].some((character) => {
@@ -127183,9 +127188,12 @@ function createConfiguration(workspace, diskCacheKey, {
   reportCacheHits = true,
   reportTestCacheHits = true,
   externalCacheEnabled = false,
-  outputBase = null
+  externalIdentityHash = null,
+  outputBase = null,
+  repositoryCacheKey = ""
 } = {}) {
   const normalizedDiskCacheKey = validateDiskCacheKey(diskCacheKey);
+  const repositoryKeyComponents = repositoryCacheKey ? [`key-${validateDiskCacheKey(repositoryCacheKey, "repository-cache-key")}`] : [];
   const resolvedBazeliskVersion = bazeliskVersion === void 0 ? readBazeliskVersion(workspace) : validateBazeliskVersion(bazeliskVersion);
   const home = import_node_os4.default.homedir();
   const cacheRoot = import_node_path3.default.join(home, ".cache");
@@ -127230,6 +127238,9 @@ function createConfiguration(workspace, diskCacheKey, {
         path: import_node_path3.default.join(cacheRoot, "bazel-disk")
       },
       repository: {
+        // A keyed family must not sit under the shared family's broad fallback prefix.
+        family: repositoryKeyComponents.length > 0 ? "repository-keyed" : void 0,
+        keyComponents: repositoryKeyComponents,
         name: "repository",
         generational: true,
         files: [],
@@ -127239,6 +127250,7 @@ function createConfiguration(workspace, diskCacheKey, {
     baseKey,
     external: externalCacheEnabled ? {
       identityFiles: externalIdentityFiles(workspace),
+      identityHash: externalIdentityHash,
       manifest: {
         files: [],
         generational: true,
@@ -127275,6 +127287,7 @@ function externalRepositoryCache(configuration, name) {
   const repositoryPath = import_node_path4.default.join(root, name);
   const markerPath = import_node_path4.default.join(root, `@${name}.marker`);
   return {
+    contentHash: configuration.external.identityHash,
     files: configuration.external.identityFiles,
     generational: false,
     keyComponents: [formatCacheComponent(name, "external repository name")],
@@ -128346,12 +128359,14 @@ async function run() {
       repositoryCacheGrowthThreshold = 10,
       saves,
       diskCacheKey,
+      repositoryCacheKey = "",
       workspace,
       workspaceDirectory = ".",
       bazeliskVersion,
       restoreResults,
       repositoryCacheStartSize = null,
       externalCacheEnabled = false,
+      externalIdentityHash = null,
       externalManifestRestoreResult = "skipped",
       externalRepositoryRestoreResults = {},
       outputBase = null
@@ -128364,7 +128379,9 @@ async function run() {
       workspaceDirectory,
       bazeliskVersion,
       externalCacheEnabled,
-      outputBase
+      externalIdentityHash,
+      outputBase,
+      repositoryCacheKey
     });
     if (configuration.external) configureExternalCache(configuration, outputBase);
     const results = [];

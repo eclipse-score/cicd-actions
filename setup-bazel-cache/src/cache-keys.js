@@ -25,7 +25,7 @@ function cachePrefix(configuration, cacheConfiguration) {
   // Download caches remain shared across workspaces.
   // Scope BEFORE the family: root-manifest restore prefixes must never match
   // nested manifests, including broad legacy fallbacks and cleanup scans.
-  let family = cacheConfiguration.name;
+  let family = cacheConfiguration.family || cacheConfiguration.name;
   const directory = configuration.workspaceDirectory || '.';
   if (directory !== '.' && family === 'external-manifest') {
     // Hash the normalized relative directory, never a runner's absolute path.
@@ -52,19 +52,28 @@ function generationSuffix() {
   return Date.now().toString();
 }
 
+/** Hash the files that define a cache's content identity, truncated for readable keys. */
+async function hashIdentityFiles(configuration, files) {
+  const hash = await glob.hashFiles(
+    files.join('\n'),
+    configuration.workspace,
+    { followSymbolicLinks: false },
+  );
+  return hash.slice(0, CACHE_HASH_LENGTH);
+}
+
 /** Build the primary key and ordered fallback prefixes for one cache. */
 async function keyPlan(configuration, cacheConfiguration) {
   const prefix = cachePrefix(configuration, cacheConfiguration);
   let contentPrefix = prefix;
   if (cacheConfiguration.keySuffix !== undefined) {
     contentPrefix = `${prefix}version-${encodeURIComponent(cacheConfiguration.keySuffix)}`;
+  } else if (cacheConfiguration.contentHash) {
+    // Identity frozen at setup: Bazel may rewrite the identity files during the
+    // job, and the save key must stay equal to the restore key.
+    contentPrefix = `${prefix}content-${cacheConfiguration.contentHash}`;
   } else if (cacheConfiguration.files.length > 0) {
-    const hash = await glob.hashFiles(
-      cacheConfiguration.files.join('\n'),
-      configuration.workspace,
-      { followSymbolicLinks: false },
-    );
-    contentPrefix = `${prefix}content-${hash.slice(0, CACHE_HASH_LENGTH)}`;
+    contentPrefix = `${prefix}content-${await hashIdentityFiles(configuration, cacheConfiguration.files)}`;
   }
 
   if (!cacheConfiguration.generational) {
@@ -98,6 +107,7 @@ export {
   cacheLabel,
   cachePrefix,
   exactKey,
+  hashIdentityFiles,
   isOwnedGenerationKey,
   keyPlan,
 };

@@ -22,7 +22,7 @@ import {
   restore,
   restoreOutput,
 } from './cache.js';
-import { cacheLabel } from './cache-keys.js';
+import { cacheLabel, hashIdentityFiles } from './cache-keys.js';
 import { logLocalCacheSize } from './cache-size.js';
 import { createConfiguration, installManagedBazelrc } from './config.js';
 import {
@@ -78,6 +78,7 @@ async function run() {
     core.info(`Bazel workspace: ${workspaceDirectory}`);
 
     const diskCacheKey = core.getInput('disk-cache-key', { required: true });
+    const repositoryCacheKey = core.getInput('repository-cache-key');
     const enableProfiling = profilingEnabled(core.getInput('enable-profiling'));
     const reportCacheHits = cacheHitReportingEnabled(core.getInput('report-cache-hits'));
     const reportTestCacheHits = testCacheReportingEnabled(core.getInput('report-test-cache-hits'));
@@ -116,7 +117,16 @@ async function run() {
       reportCacheHits,
       reportTestCacheHits,
       externalCacheEnabled: cacheModes.restore.external || cacheModes.save.external,
+      repositoryCacheKey,
     });
+    // Freeze before any Bazel invocation: the post step must save under the
+    // key that was restored, even if Bazel creates or rewrites the lockfile.
+    if (configuration.external) {
+      configuration.external.identityHash = await hashIdentityFiles(
+        configuration,
+        configuration.external.identityFiles,
+      );
+    }
     if (configuration.instrumentation) {
       initializeInvocationStore(configuration.instrumentation.root);
       core.exportVariable(
@@ -297,10 +307,12 @@ async function run() {
         repositoryCacheGrowthThreshold: cacheModes.repositoryCacheGrowthThreshold,
         saves,
         diskCacheKey,
+        repositoryCacheKey,
         workspace,
         workspaceDirectory,
         bazeliskVersion: configuration.caches.bazelisk.keySuffix,
         externalCacheEnabled: Boolean(configuration.external),
+        externalIdentityHash: configuration.external?.identityHash || null,
         externalManifestRestoreResult: restoreDetails.external.manifest?.result || RESTORE_RESULT.SKIPPED,
         externalRepositoryRestoreResults: Object.fromEntries(
           Object.entries(restoreDetails.external.repositories).map(([name, detail]) => [name, detail.result]),

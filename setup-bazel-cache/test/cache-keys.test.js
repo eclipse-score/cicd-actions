@@ -221,3 +221,17 @@ test('disk sharing, restore fallbacks and cleanup depend on the caller key acros
     assert.equal(isOwnedGenerationKey(isolated, isolated.caches.disk, plans[index].key), false);
   }
 });
+
+test('repository cache key isolates download families and leaves the shared family unchanged', async (context) => {
+  context.mock.method(Date, 'now', () => 1700000000000);
+  const shared = createConfiguration('/workspace', 'build');
+  const lint = createConfiguration('/workspace', 'build', { repositoryCacheKey: 'lint' });
+  const sharedPlan = await keyPlan(shared, shared.caches.repository);
+  const lintPlan = await keyPlan(lint, lint.caches.repository);
+
+  assert.equal(sharedPlan.key, `${shared.baseKey}/${shared.platform}/repository/generation-1700000000000`);
+  assert.equal(lintPlan.key, `${lint.baseKey}/${lint.platform}/repository-keyed/key-lint/generation-1700000000000`);
+  assert.equal(lintPlan.restoreKeys.some((prefix) => sharedPlan.key.startsWith(prefix)), false);
+  assert.equal(sharedPlan.restoreKeys.some((prefix) => lintPlan.key.startsWith(prefix)), false);
+  assert.equal(isOwnedGenerationKey(shared, shared.caches.repository, lintPlan.key), false);
+});

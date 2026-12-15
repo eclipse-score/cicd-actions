@@ -86,12 +86,14 @@ async function run() {
       repositoryCacheGrowthThreshold = 10,
       saves,
       diskCacheKey,
+      repositoryCacheKey = '',
       workspace,
       workspaceDirectory = '.',
       bazeliskVersion,
       restoreResults,
       repositoryCacheStartSize = null,
       externalCacheEnabled = false,
+      externalIdentityHash = null,
       externalManifestRestoreResult = 'skipped',
       externalRepositoryRestoreResults = {},
       outputBase = null,
@@ -105,7 +107,9 @@ async function run() {
       workspaceDirectory,
       bazeliskVersion,
       externalCacheEnabled,
+      externalIdentityHash,
       outputBase,
+      repositoryCacheKey,
     });
     if (configuration.external) configureExternalCache(configuration, outputBase);
     const results = [];
