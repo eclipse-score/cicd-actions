@@ -236,6 +236,7 @@ function cacheRestoreSummaryRows(state = {}) {
     ['bazelisk', 'Bazelisk cache'],
     ['repository', 'Repository cache'],
     ['external', 'External cache'],
+    ['cargo', 'Cargo cache'],
   ];
   return caches.flatMap(([name, label], index) => {
     const result = String(restoreResults[name] || '').toLowerCase();

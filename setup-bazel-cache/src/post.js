@@ -91,6 +91,7 @@ async function run() {
       bazeliskVersion,
       restoreResults,
       repositoryCacheStartSize = null,
+      cargoCacheEnabled = false,
       externalCacheEnabled = false,
       externalManifestRestoreResult = 'skipped',
       externalRepositoryRestoreResults = {},
@@ -104,6 +105,7 @@ async function run() {
     const configuration = createConfiguration(workspace, diskCacheKey, {
       workspaceDirectory,
       bazeliskVersion,
+      cargoCacheEnabled,
       externalCacheEnabled,
       outputBase,
     });
@@ -171,6 +173,22 @@ async function run() {
     } else {
       core.info('Repository cache saving is disabled for this job');
       results.push(skippedSaveSummary(configuration, configuration.caches.repository, 'disabled'));
+    }
+    if (configuration.caches.cargo) {
+      if (saves.cargo) {
+        const cargoResult = await save(
+          configuration,
+          configuration.caches.cargo,
+          restoreResults?.cargo,
+        );
+        results.push(cargoResult);
+        if (cargoResult.uploaded) {
+          await cleanupPreviousGeneration(configuration, configuration.caches.cargo);
+        }
+      } else {
+        core.info('Cargo cache saving is disabled for this job');
+        results.push(skippedSaveSummary(configuration, configuration.caches.cargo, 'disabled'));
+      }
     }
     if (saves.external && configuration.external) {
       results.push(...await saveExternalCaches(
