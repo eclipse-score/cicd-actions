@@ -98,7 +98,9 @@ Cache keys have different scopes:
 - `.bazelversion` selects the Bazelisk download cache;
 - external repository identity uses the repository name, `.bazelversion`,
   `MODULE.bazel.lock` (or `MODULE.bazel` when no lock file exists), and legacy
-  WORKSPACE files when present.
+  WORKSPACE files when present. The identity is hashed once during setup and
+  reused by the post step, so a lock file that Bazel creates or rewrites during
+  the job does not change the key between restore and save.
 
 The workspace namespace precedes the family name, so a root workspace's broad
 legacy manifest restore prefix cannot match a nested workspace's manifest.

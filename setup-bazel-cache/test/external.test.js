@@ -27,7 +27,7 @@ import {
   validateExternalRepositoryName,
 } from '../src/external.js';
 import { RESTORE_RESULT } from '../src/cache.js';
-import { keyPlan } from '../src/cache-keys.js';
+import { hashIdentityFiles, keyPlan } from '../src/cache-keys.js';
 
 test('external cache configuration points at Bazel output_base external', () => {
   const configuration = createConfiguration('/workspace', 'test', {
@@ -49,6 +49,7 @@ test('external repository cache uses an immutable identity key', () => {
   configureExternalCache(configuration, '/tmp/bazel-output-base');
 
   assert.deepEqual(externalRepositoryCache(configuration, 'rules_cc'), {
+    contentHash: null,
     files: configuration.external.identityFiles,
     generational: false,
     keyComponents: ['rules_cc'],
@@ -157,4 +158,30 @@ test('aggregate external restore succeeds only when the manifest and every repos
     aggregateRestoreResult(RESTORE_RESULT.UNKNOWN, {}),
     RESTORE_RESULT.UNKNOWN,
   );
+});
+
+test('external repository keys use the identity frozen at setup, not the files at save time', async (context) => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-bazel-cache-frozen-'));
+  context.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(workspace, 'MODULE.bazel'), 'module(name = "test")\n');
+
+  const setup = createConfiguration(workspace, 'test', { externalCacheEnabled: true });
+  configureExternalCache(setup, '/tmp/bazel-output-base');
+  setup.external.identityHash = await hashIdentityFiles(setup, setup.external.identityFiles);
+  const restoreKey = (await keyPlan(setup, externalRepositoryCache(setup, 'rules_cc'))).key;
+
+  // Bazel creates the lock file during the job.
+  fs.writeFileSync(path.join(workspace, 'MODULE.bazel.lock'), '{}\n');
+  const post = createConfiguration(workspace, 'test', {
+    externalCacheEnabled: true,
+    externalIdentityHash: setup.external.identityHash,
+  });
+  configureExternalCache(post, '/tmp/bazel-output-base');
+  const saveKey = (await keyPlan(post, externalRepositoryCache(post, 'rules_cc'))).key;
+  assert.equal(saveKey, restoreKey);
+
+  const recomputed = createConfiguration(workspace, 'test', { externalCacheEnabled: true });
+  configureExternalCache(recomputed, '/tmp/bazel-output-base');
+  const recomputedKey = (await keyPlan(recomputed, externalRepositoryCache(recomputed, 'rules_cc'))).key;
+  assert.notEqual(recomputedKey, restoreKey);
 });
