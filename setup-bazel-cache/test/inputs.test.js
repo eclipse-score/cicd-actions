@@ -29,6 +29,8 @@ function raw(overrides = {}) {
   return {
     bazeliskCacheRestore: '',
     bazeliskCacheSave: '',
+    cargoCacheRestore: '',
+    cargoCacheSave: '',
     diskCacheRestore: '',
     externalCacheRestore: '',
     repositoryCacheRestore: '',
@@ -89,12 +91,14 @@ test('new cache API uses the requested defaults', () => {
   assert.deepEqual(configuration, {
     restore: {
       bazelisk: 'true',
+      cargo: 'false',
       disk: 'auto',
       external: 'true',
       repository: 'auto',
     },
     save: {
       bazelisk: 'true',
+      cargo: 'false',
       disk: 'false',
       external: 'true',
       repository: 'auto',
@@ -106,12 +110,14 @@ test('new cache API uses the requested defaults', () => {
   assert.equal(needsLockFileCheck(configuration.restore, saves), true);
   assert.deepEqual(resolveRestoreModes(configuration.restore, saves, true), {
     bazelisk: true,
+    cargo: false,
     disk: true,
     repository: false,
     external: true,
   });
   assert.deepEqual(saves, {
     bazelisk: true,
+    cargo: false,
     disk: false,
     repository: true,
     external: true,
@@ -125,6 +131,7 @@ test('automatic disk restore mode restores outside the cache-writing branch', ()
   assert.equal(needsLockFileCheck(configuration.restore, saves), false);
   assert.deepEqual(resolveRestoreModes(configuration.restore, saves, true), {
     bazelisk: true,
+    cargo: false,
     disk: true,
     external: true,
     repository: true,
@@ -139,6 +146,7 @@ test('automatic restores suppress cache restore after a changed lock file when t
   assert.equal(needsLockFileCheck(configuration.restore, saves), true);
   assert.deepEqual(resolveRestoreModes(configuration.restore, saves, true), {
     bazelisk: true,
+    cargo: false,
     disk: false,
     external: true,
     repository: false,
@@ -156,6 +164,7 @@ test('explicit modes do not need the lock-file comparison', () => {
   assert.equal(needsLockFileCheck(configuration.restore, saves), false);
   assert.deepEqual(resolveRestoreModes(configuration.restore, saves, true), {
     bazelisk: true,
+    cargo: false,
     disk: false,
     repository: false,
     external: true,
@@ -244,18 +253,21 @@ test('Bazelisk uses boolean modes independently of lock-file policy', () => {
   const saves = resolveSaveModes(configuration.save, true);
   assert.deepEqual(resolveRestoreModes(configuration.restore, saves, true), {
     bazelisk: true,
+    cargo: false,
     disk: true,
     repository: true,
     external: true,
   });
   assert.deepEqual(resolveSaveModes(configuration.save, true), {
     bazelisk: false,
+    cargo: false,
     disk: false,
     external: true,
     repository: true,
   });
   assert.deepEqual(resolveRestoreModes({ ...configuration.restore, bazelisk: 'false' }, saves, false), {
     bazelisk: false,
+    cargo: false,
     disk: true,
     external: true,
     repository: true,
@@ -285,5 +297,20 @@ test('repository cache save accepts true, false, and auto independently', () => 
     resolveSaveModes(parseCacheConfiguration(raw({ repositoryCacheSave: 'auto' })).save, true)
       .repository,
     true,
+  );
+});
+
+test('cargo cache is opt-in and follows the branch save policy', () => {
+  const defaults = parseCacheConfiguration(raw());
+  assert.equal(defaults.restore.cargo, 'false');
+  assert.equal(defaults.save.cargo, 'false');
+
+  const enabled = parseCacheConfiguration(raw({ cargoCacheRestore: 'true', cargoCacheSave: 'true' }));
+  assert.equal(resolveRestoreModes(enabled.restore, resolveSaveModes(enabled.save, true), false).cargo, true);
+  assert.equal(resolveSaveModes(enabled.save, true).cargo, true);
+  assert.equal(resolveSaveModes(enabled.save, false).cargo, false);
+  assert.throws(
+    () => parseCacheConfiguration(raw({ cargoCacheRestore: 'auto' })),
+    /Invalid cargo-cache-restore/,
   );
 });

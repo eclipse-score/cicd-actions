@@ -170,3 +170,17 @@ test('disk cache keys are constrained to safe cache-key components', () => {
   assert.equal(validateDiskCacheKey('debug__release'), 'debug__release');
   assert.equal(validateDiskCacheKey('debug._release'), 'debug._release');
 });
+
+test('cargo cache shares one CARGO_HOME with crate_universe only when enabled', () => {
+  const disabled = createConfiguration('/workspace', 'test');
+  assert.equal(disabled.caches.cargo, undefined);
+  assert.doesNotMatch(disabled.bazelrcContents, /CARGO/);
+
+  const enabled = createConfiguration('/workspace', 'test', { cargoCacheEnabled: true });
+  assert.equal(enabled.caches.cargo.path, enabled.cargoHome);
+  assert.equal(enabled.caches.cargo.generational, true);
+  assert.match(enabled.bazelrcContents, new RegExp(`^common --repo_env=CARGO_HOME=${enabled.cargoHome}$`, 'm'));
+  assert.match(enabled.bazelrcContents, /^common --repo_env=CARGO_BAZEL_ISOLATED=false$/m);
+  assert.match(enabled.bazelrcContents, new RegExp(`^test --test_env=CARGO_HOME=${enabled.cargoHome}$`, 'm'));
+  assert.match(enabled.bazelrcContents, /^test --test_env=CARGO_BAZEL_ISOLATED=false$/m);
+});

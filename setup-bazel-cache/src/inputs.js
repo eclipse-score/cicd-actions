@@ -43,12 +43,14 @@ function validateMode(name, value, allowed) {
 function parseCacheConfiguration(raw) {
   const restore = {
     bazelisk: raw.bazeliskCacheRestore.trim() || 'true',
+    cargo: (raw.cargoCacheRestore || '').trim() || 'false',
     disk: raw.diskCacheRestore.trim() || 'auto',
     external: raw.externalCacheRestore.trim() || 'true',
     repository: raw.repositoryCacheRestore.trim() || 'auto',
   };
   const save = {
     bazelisk: raw.bazeliskCacheSave.trim() || 'true',
+    cargo: (raw.cargoCacheSave || '').trim() || 'false',
     disk: raw.diskCacheSave.trim() || 'false',
     external: raw.externalCacheSave.trim() || 'true',
     repository: raw.repositoryCacheSave.trim() || 'auto',
@@ -56,6 +58,8 @@ function parseCacheConfiguration(raw) {
 
   validateMode('bazelisk-cache-restore', restore.bazelisk, BOOLEAN_MODES);
   validateMode('bazelisk-cache-save', save.bazelisk, BOOLEAN_MODES);
+  validateMode('cargo-cache-restore', restore.cargo, BOOLEAN_MODES);
+  validateMode('cargo-cache-save', save.cargo, BOOLEAN_MODES);
   validateMode('disk-cache-restore', restore.disk, AUTO_RESTORE_MODES);
   validateMode('external-cache-restore', restore.external, BOOLEAN_MODES);
   validateMode('repository-cache-restore', restore.repository, AUTO_RESTORE_MODES);
@@ -119,6 +123,7 @@ function resolveRestoreMode(mode, cacheWillSave, lockFileChanged) {
 function resolveRestoreModes(configuration, saves, lockFileChanged) {
   return {
     bazelisk: configuration.bazelisk === 'true',
+    cargo: configuration.cargo === 'true',
     disk: resolveRestoreMode(configuration.disk, saves.disk, lockFileChanged),
     external: configuration.external === 'true',
     repository: resolveRestoreMode(configuration.repository, saves.repository, lockFileChanged),
@@ -129,6 +134,7 @@ function resolveRestoreModes(configuration, saves, lockFileChanged) {
 function resolveSaveModes(configuration, cacheSaveAllowed) {
   return {
     bazelisk: cacheSaveAllowed && configuration.bazelisk === 'true',
+    cargo: cacheSaveAllowed && configuration.cargo === 'true',
     disk: cacheSaveAllowed && configuration.disk === 'true',
     external: cacheSaveAllowed && configuration.external === 'true',
     repository: cacheSaveAllowed && configuration.repository !== 'false',
